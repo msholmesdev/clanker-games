@@ -1,0 +1,85 @@
+# Builds the page of the games (A102 of the engine) and publishes it on GitHub
+# Pages: each game's web build playable in it, each desktop zip linked. It
+# belongs in the catalog's repository, beside catalog.json, as
+# .github/workflows/page.yml; the engine keeps it in crates/launcher-page.
+#
+# The page is built from the newest release of each game when this runs, so it
+# is as new as the last run: on a push, which a new line in catalog.json is,
+# once a day, and by hand from the Actions tab right after a game's release.
+# GitHub stops a schedule in a repository with no push for 60 days, and says so
+# by mail; a run by hand starts it again.
+#
+# A game's web build that is not the file of its release, or a release that was
+# not reached, fails the run, and the page that is up stays up.
+#
+# In the catalog's repository, under Settings:
+#
+# - Pages, Build and deployment, Source: GitHub Actions.
+# - Secrets and variables, Actions, Variables: ENGINE_REPOSITORY, the engine's
+#   repository as owner/name, where the generator is. ENGINE_REF, its branch or
+#   commit, if not main. PAGE_TITLE, the page's heading, if not the default.
+# - Secrets: ENGINE_TOKEN, a token that can read the engine's repository, if
+#   that is private.
+name: page
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time, and one that has begun is let finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: catalog
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.ENGINE_REPOSITORY }}
+          ref: ${{ vars.ENGINE_REF || 'main' }}
+          path: engine
+          token: ${{ secrets.ENGINE_TOKEN || github.token }}
+
+      # The generator alone is built, and kept from one run to the next.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            engine/target
+          key: page-${{ runner.os }}-${{ hashFiles('engine/Cargo.lock', 'engine/rust-toolchain.toml') }}
+
+      # It exits with 1, and nothing is published, when a release that is out
+      # could not be put in the page.
+      - name: The page
+        working-directory: engine
+        env:
+          TITLE: ${{ vars.PAGE_TITLE }}
+        run: cargo page --catalog ../catalog/catalog.json --out ../site --title "$TITLE"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

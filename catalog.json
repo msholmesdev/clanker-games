@@ -1,0 +1,6 @@
+{
+  "launcher": "msholmesdev/clanker-games",
+  "games": [
+    { "title": "Claim Jumpers", "repository": "msholmesdev/clanker-rts" }
+  ]
+}
