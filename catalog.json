@@ -3,6 +3,7 @@
   "games": [
     { "title": "Claim Jumpers", "repository": "msholmesdev/clanker-rts" },
     { "title": "Logger", "repository": "msholmesdev/clanker-logger" },
-    { "title": "Net Test", "repository": "msholmesdev/clanker-nettest" }
+    { "title": "Net Test", "repository": "msholmesdev/clanker-nettest" },
+    { "title": "Reclaimer", "repository": "msholmesdev/clanker-reclaimer" }
   ]
 }
